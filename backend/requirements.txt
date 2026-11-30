@@ -26,7 +26,7 @@ asyncpg
 alembic
 
 # Cache & Rate limiting
-redis>=8.1.0
+redis>=8.2.0
 
 # HTTP client (telegram_bot.py)
 httpx
