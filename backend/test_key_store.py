@@ -127,6 +127,7 @@ class TestAtomicWrite(KeyStoreCase):
         набор ключей, и лишний файл на диске — это лишний путь к нему."""
         store = self.store()
         store.set_key("f1", 3, "0xfirst")
+
         # Fail during the write, before the separate os.replace failure path.
         def fail_fsync(fd):
             self.assertTrue(os.path.isfile(self.path + ".tmp"))
