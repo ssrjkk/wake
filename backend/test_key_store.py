@@ -127,12 +127,21 @@ class TestAtomicWrite(KeyStoreCase):
         набор ключей, и лишний файл на диске — это лишний путь к нему."""
         store = self.store()
         store.set_key("f1", 3, "0xfirst")
-        with patch.object(store.fernet, "encrypt", side_effect=RuntimeError("boom")):
-            with self.assertRaises(RuntimeError):
+
+        # Fail during the write, before the separate os.replace failure path.
+        def fail_fsync(fd):
+            self.assertTrue(os.path.isfile(self.path + ".tmp"))
+            self.assertGreater(os.fstat(fd).st_size, 0)
+            raise OSError("simulated flush failure")
+
+        with patch("encrypted_key_store.os.fsync", side_effect=fail_fsync) as fsync:
+            with self.assertRaisesRegex(OSError, "simulated flush failure"):
                 store.set_key("f2", 1, "0xsecond")
+        fsync.assert_called_once()
         self.assertFalse(os.path.exists(self.path + ".tmp"))
-        # настоящее хранилище не тронуто
+        # The previous ciphertext is still present and decrypts correctly.
         self.assertEqual(self.store().follower_ids(), ["f1"])
+        self.assertEqual(self.store().get_key("f1")["private_key"], "0xfirst")
 
 
 class TestListenerKeyStoreBoundary(unittest.TestCase):
