@@ -104,11 +104,7 @@ export default function Discover({ setCopyModal }: DiscoverProps) {
             ) : (
               <>Список лидеров не загружен: {error}</>
             )
-          ) : (
-            <span className="sr-only">
-              {loading ? "Обновляем список лидеров" : "Список лидеров обновлён"}
-            </span>
-          )}
+          ) : null}
         </div>
 
         {/* Заглушка значит «ещё едет». После отказа она едет вечно рядом со
