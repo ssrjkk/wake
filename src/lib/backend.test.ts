@@ -238,6 +238,25 @@ describe('backendJson', () => {
     expect(message).not.toContain('{"detail"')
   })
 
+  it('distinguishes a missing Railway application from a missing route', async () => {
+    fetchMock.mockResolvedValueOnce(new Response(
+      '{"status":"error","code":404,"message":"Application not found","request_id":"railway-123"}',
+      { status: 404 },
+    ))
+    const message = await expectError(() => probeBackend())
+    expect(message).toContain('нет развёрнутого бэкенда')
+    expect(message).not.toContain('старше сборки')
+    expect(message).not.toContain('railway-123')
+    expect(fetchMock).toHaveBeenCalledTimes(1)
+  })
+
+  it('does not accept ready JSON from a non-successful HTTP response', async () => {
+    fetchMock
+      .mockResolvedValueOnce(Response.json({ status: 'ok', network: 'mainnet', dry_run: true }))
+      .mockResolvedValueOnce(Response.json({ status: 'ready' }, { status: 503 }))
+    await expect(probeBackend()).rejects.toThrow('не готов')
+  })
+
   it('keeps a meaningful 404 detail from the backend', async () => {
     fetchMock.mockResolvedValue({
       ok: false,

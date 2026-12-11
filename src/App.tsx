@@ -1391,12 +1391,12 @@ export default function App() {
                   ? backend.network !== network
                     ? `Сети расходятся: бэкенд ${backend.network}, сайт ${network}.`
                     : `Бэкенд Wake готов · ${backend.network} · ${backend.dry_run ? "dry-run" : "live"}`
-                  : "Бэкенд Wake не готов · Терминал, Funding и Портфель работают."}
+                  : "Бэкенд Wake не готов."}
             </span>
             {backendChecked && !backend && (
               <>
                 <span className="min-w-0 flex-1 break-words">
-                  Копи-трейд, Predict, агент и обзор рынка хранят состояние в базе Wake.
+                  Терминал и Funding получают рыночные данные без бэкенда Wake. Подписки в портфеле, копи-трейдинг, Predict и агент требуют бэкенд Wake.
                   {backendReason ? ` Причина: ${errorText(backendReason, 200)}` : ""}
                 </span>
                 <button

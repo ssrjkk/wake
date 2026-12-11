@@ -29,7 +29,13 @@ function backendMessage(body: string, status: number, path: string): string {
     const parsed = JSON.parse(body) as {
       error?: { code?: string; message?: string };
       detail?: unknown;
+      status?: unknown;
+      code?: unknown;
+      message?: unknown;
     };
+    if (status === 404 && parsed.status === "error" && parsed.code === 404 && parsed.message === "Application not found") {
+      return "По настроенному адресу нет развёрнутого бэкенда Wake (Railway: Application not found). Проверьте домен сервиса и VITE_BACKEND_URL.";
+    }
     if (parsed.error?.message) {
       return parsed.error.code ? `${parsed.error.message} (${parsed.error.code})` : parsed.error.message;
     }
@@ -161,7 +167,7 @@ export async function probeBackend(): Promise<BackendHealth> {
     throw new Error(transportMessage(e, PROBE_TIMEOUT_MS), { cause: e });
   }
   const ready = (await res.json().catch(() => null)) as BackendReady | null;
-  if (!ready || ready.status !== "ready") {
+  if (!res.ok || !ready || ready.status !== "ready") {
     const failing = Object.entries(ready?.checks ?? {})
       .filter(([, state]) => state !== "ok")
       .map(([name, state]) => `${name}: ${state}`);

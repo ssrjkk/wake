@@ -158,6 +158,7 @@ Mirror rows also carry `skipped / margin_unverified`: that follower's account va
 
 | Symptom | Cause |
 | --- | --- |
+| Both `/health` and `/ready` → Railway 404 `Application not found` | The request did not reach Wake. Check whether the backend service and its public domain still exist in Railway. If the replacement service has a different domain, update `VITE_BACKEND_URL` and rebuild Pages. Do not diagnose PostgreSQL or Redis from this response. |
 | `/ready` → `database: fail` | `WAKE_DATABASE_URL` is wrong, the database is unreachable, or authentication failed; `/ready` checks connectivity, not the presence of every table |
 | `/ready` → `redis: fail` | `WAKE_REDIS_URL` missing or Redis not attached; the rate limiter then lets everything through (fail open) and wallet sign-in answers 503 |
 | Sign-in → 503 `SESSION_NOT_CONFIGURED` | `WAKE_SESSION_SECRET` is empty |
