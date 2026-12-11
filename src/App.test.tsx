@@ -322,6 +322,8 @@ describe("App", () => {
     expect(notice).toBeVisible();
     const status = screen.getByRole("region", { name: "Состояние бэкенда" });
     expect(status).toHaveTextContent(/fetch failed/);
+    expect(status).toHaveTextContent(/Подписки в портфеле.*требуют бэкенд Wake/);
+    expect(status).not.toHaveTextContent(/Портфель работ/);
     expect(status.querySelector(".sr-only")).toBeNull();
     // Разделы, которым база не нужна, обязаны остаться доступны: Терминал и
     // Funding читают публичный API Lighter напрямую.
