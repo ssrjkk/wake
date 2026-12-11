@@ -1,5 +1,5 @@
-import { useState, useEffect } from "react";
-import { Users, DollarSign, Copy as CopyIcon, Wallet, TrendingUp, TrendingDown } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import { Users, DollarSign, Copy as CopyIcon, Wallet, TrendingUp, TrendingDown, RefreshCw } from "lucide-react";
 import { listHydratedLeaders } from "../lib/lighter";
 import { errorText } from "../lib/backend";
 import { leaderFromHydrated } from "../lib/leaders";
@@ -17,14 +17,23 @@ export default function Discover({ setCopyModal }: DiscoverProps) {
   const [error, setError] = useState<string | null>(null);
   const [lastUpdated, setLastUpdated] = useState<Date | null>(null);
 
+  const [loading, setLoading] = useState(true);
+  const refresh = useRef<(() => Promise<void>) | null>(null);
+
   useEffect(() => {
     // Витрина собирается на сервере (GET /leaders/hydrated): каптал и PnL —
     // публичный ответ Lighter на строку, и поштучная сборка на фронте стоила по
     // два запроса на карточку. Поэтому вкладка не работает без бэкенда: список
     // лидеров взять неоткуда.
+    let active = true;
+    let inFlight = false;
     async function load() {
+      if (!active || inFlight) return;
+      inFlight = true;
+      setLoading(true);
       try {
         const rows = await listHydratedLeaders();
+        if (!active) return;
         const built = rows.map(leaderFromHydrated);
         const rank = (t: Leader) => (t.exchange ? t.exchange.realizedPnlUsd : -1e12);
         setLeaders(built.sort((a, b) => rank(b) - rank(a) || b.aumUsd - a.aumUsd));
@@ -36,12 +45,20 @@ export default function Discover({ setCopyModal }: DiscoverProps) {
         // обнуляла бы весь экран, оставив человека без единственного ответа на
         // вопрос «кого копируют». lastUpdated при этом НЕ двигается: строка
         // «обновлено» в шапке и есть подпись о том, насколько цифры устарели.
-        setError(errorText(e));
+        if (active) setError(errorText(e));
+      } finally {
+        inFlight = false;
+        if (active) setLoading(false);
       }
     }
+    refresh.current = load;
     void load();
     const stop = setIntervalWhenVisible(load, 20000);
-    return () => stop();
+    return () => {
+      active = false;
+      refresh.current = null;
+      stop();
+    };
   }, []);
 
   return (
@@ -50,9 +67,18 @@ export default function Discover({ setCopyModal }: DiscoverProps) {
         <div className="terminal-header terminal-header--stack">
           <div className="panel-head-row">
             <h2 className="section-title">Кого копируют</h2>
+            <button
+              type="button"
+              className="btn-ghost push-right"
+              aria-label="Обновить список лидеров"
+              aria-disabled={loading}
+              onClick={() => void refresh.current?.()}
+            >
+              <RefreshCw size={12} aria-hidden="true" /> {loading ? "Обновляем…" : "Обновить"}
+            </button>
             {lastUpdated && (
               <span
-                className="push-right section-note"
+                className="section-note"
                 title="Список лидеров и ответ Lighter обновляются раз в 20 секунд"
               >
                 обновлено {stamp(lastUpdated)}
@@ -60,14 +86,14 @@ export default function Discover({ setCopyModal }: DiscoverProps) {
             )}
           </div>
           <p className="panel-lead">
-            Лидеры — из таблицы leaders, подписчики и AUM — из follows. Капитал, реализованный PnL и открытые позиции — публичный ответ Lighter GET /api/v1/account?by=index по аккаунту лидера.
-            Порядок: по реализованному PnL, при равенстве — по AUM; у кого Lighter не ответил, тот в конце списка.
+            Сравнивайте лидеров по реализованной прибыли и убыткам (PnL) и объёму средств подписчиков (AUM).
+            Данные по позициям и капиталу поступают из Lighter. Если данных нет, карточка будет в конце списка.
           </p>
         </div>
 
-        {error && (
-          <div className="notice notice-error">
-            {leaders && leaders.length > 0 ? (
+        <div role="status" className={error ? "notice notice-error" : undefined}>
+          {error ? (
+            leaders && leaders.length > 0 ? (
               <>
                 Список не перечитался: {error}. Показаны данные{" "}
                 <span className="num">
@@ -77,9 +103,13 @@ export default function Discover({ setCopyModal }: DiscoverProps) {
               </>
             ) : (
               <>Список лидеров не загружен: {error}</>
-            )}
-          </div>
-        )}
+            )
+          ) : (
+            <span className="sr-only">
+              {loading ? "Обновляем список лидеров" : "Список лидеров обновлён"}
+            </span>
+          )}
+        </div>
 
         {/* Заглушка значит «ещё едет». После отказа она едет вечно рядом со
             строкой «не загружен», и панель противоречит сама себе. */}

@@ -1,4 +1,4 @@
-import { cleanup, render, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import Discover from "./Discover";
 
@@ -33,6 +33,30 @@ describe("Discover при отказе бэкенда", () => {
       expect(container.textContent).toContain("Список лидеров не загружен")
     );
     expect(container.querySelectorAll(".leader-card")).toHaveLength(0);
+  });
+
+  it("повторяет отказавший запрос без ожидания таймера и не дублирует его", async () => {
+    let finish!: (response: Response) => void;
+    const fetchMock = vi.fn()
+      .mockRejectedValueOnce(new TypeError("Failed to fetch"))
+      .mockReturnValueOnce(new Promise<Response>((resolve) => { finish = resolve; }));
+    vi.stubGlobal("fetch", fetchMock);
+    render(<Discover setCopyModal={() => {}} />);
+
+    const error = await screen.findByText(/Список лидеров не загружен/);
+    expect(error.closest('[role="status"]')).toBe(screen.getByRole("status"));
+    const refresh = screen.getByRole("button", { name: "Обновить список лидеров" });
+    refresh.focus();
+    fireEvent.click(refresh);
+    fireEvent.click(refresh);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(refresh.getAttribute("aria-disabled")).toBe("true");
+
+    finish(Response.json([]));
+    await screen.findByText("В базе пока нет ни одного лидера");
+    expect(screen.queryByText(/Список лидеров не загружен/)).toBeNull();
+    expect(refresh.getAttribute("aria-disabled")).toBe("false");
+    expect(document.activeElement).toBe(refresh);
   });
 
   it("называет причину отказа, а не молчит", async () => {
