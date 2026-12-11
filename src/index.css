@@ -761,7 +761,8 @@
   /* Отказ вторичного действия обязан быть виден при той же подложке: --bg-2 у
      .btn-ghost стоит и в включённом состоянии, поэтому выключенное состояние
      красится рамкой и чернилами, а не фоном. */
-  .btn-ghost:disabled {
+  .btn-ghost:disabled,
+  .btn-ghost[aria-disabled="true"] {
     color: var(--fg-3);
     border-color: var(--line-strong);
     cursor: not-allowed;
