@@ -767,7 +767,9 @@ def _own_env_names(compose: dict, service: str) -> set:
 class TestCommandsResolve(Manifest):
     def test_healthcheck_tracks_the_listener_and_railway_path(self):
         dockerfile = DOCKERFILE.read_text(encoding="utf-8")
-        deploy = json.loads((ROOT / "railway.json").read_text(encoding="utf-8"))["deploy"]
+        deploy = json.loads((ROOT / "railway.json").read_text(encoding="utf-8"))[
+            "deploy"
+        ]
         port = "${PORT:-8000}"
         self.assertIn(f"--port {port}", deploy["startCommand"])
         self.assertIn(f"--port {port}", dockerfile.split("CMD [")[-1])
