@@ -410,3 +410,5 @@ docker compose up predict-resolver
 ## Лицензия
 
 MIT — см. [LICENSE](LICENSE).
+
+**Сделано [ssrjkk](https://github.com/ssrjkk).**
