@@ -1,0 +1,53 @@
+{
+  "mode": "demo",
+  "markets": [
+    {
+      "symbol": "BTC",
+      "price": 68412.5,
+      "change": 2.84,
+      "volume": 1324
+    },
+    {
+      "symbol": "ETH",
+      "price": 3640.72,
+      "change": 1.73,
+      "volume": 672
+    },
+    {
+      "symbol": "SOL",
+      "price": 152.36,
+      "change": -1.64,
+      "volume": 295
+    },
+    {
+      "symbol": "HYPE",
+      "price": 34.18,
+      "change": 4.63,
+      "volume": 108
+    },
+    {
+      "symbol": "AVAX",
+      "price": 27.42,
+      "change": -2.38,
+      "volume": 85
+    },
+    {
+      "symbol": "LINK",
+      "price": 18.26,
+      "change": 3.56,
+      "volume": 72
+    },
+    {
+      "symbol": "AAVE",
+      "price": 238.45,
+      "change": 0.84,
+      "volume": 51
+    },
+    {
+      "symbol": "BNB",
+      "price": 632.1,
+      "change": -0.74,
+      "volume": 42
+    }
+  ]
+}

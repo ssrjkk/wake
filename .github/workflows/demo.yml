@@ -1,0 +1,30 @@
+name: Wake Pages demo
+on:
+  push:
+    branches: [main]
+    paths: ['demo/**', '.github/workflows/demo.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages-demo
+  cancel-in-progress: false
+jobs:
+  pages:
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - run: node --check demo/terminal.js
+      - run: node -e "const data=require('./demo/markets.json'); if(data.mode!=='demo'||data.markets.length!==8) process.exit(1)"
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: demo
+      - uses: actions/deploy-pages@v5
+        id: deploy

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="ru">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0b0c" />
+    <meta
+      name="description"
+      content="Интерактивный демотерминал Wake. Учебные котировки, свечной график, стакан и виртуальные сделки."
+    />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; object-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Wake — демотерминал</title>
+    <link rel="icon" href="./favicon.svg" />
+    <link rel="stylesheet" href="./theme.css" />
+    <script type="module" src="./terminal.js"></script>
+  </head>
+  <body>
+    <header>
+      <strong><img src="./favicon.svg" alt="" width="30" height="30" /> WAKE</strong
+      ><span class="tag">ДЕМО</span
+      ><a href="https://github.com/ssrjkk/wake" target="_blank" rel="noopener">GitHub ↗</a>
+    </header>
+    <main>
+      <p id="notice" role="status">Загружаем учебный рынок…</p>
+      <div id="terminal" hidden>
+        <section class="ticker">
+          <div>
+            <small>Рынок</small
+            ><select aria-label="Рынок" id="market"></select>
+          </div>
+          <div><small>Цена, USD</small><b id="price"></b></div>
+          <div><small>За 24 часа</small><b id="change"></b></div>
+          <div><small>Максимум</small><b id="high"></b></div>
+          <div><small>Минимум</small><b id="low"></b></div>
+          <div><small>Объём, USD</small><b id="volume"></b></div>
+        </section>
+        <div class="grid">
+          <section class="plot">
+            <div class="row">
+              <h1>График</h1>
+              <div id="periods">
+                <button data-period="1">5м</button><button data-period="3">15м</button
+                ><button data-period="12">1ч</button><button data-period="48">4ч</button>
+              </div>
+            </div>
+            <div id="ohlc"></div>
+            <canvas aria-label="Свечной график учебного рынка"></canvas>
+          </section>
+          <section class="book">
+            <h2>Стакан</h2>
+            <div class="row"><small>Цена, USD</small><small id="unit"></small></div>
+            <div id="asks"></div>
+            <strong id="mid"></strong>
+            <div id="bids"></div>
+          </section>
+          <section class="trade">
+            <h2>Рыночная заявка</h2>
+            <div class="row"><small>Доступно</small><b id="cash"></b></div>
+            <div class="sides">
+              <button id="long" aria-pressed="true">Лонг</button
+              ><button id="short" aria-pressed="false">Шорт</button>
+            </div>
+            <label for="amount">Сумма, USD</label
+            ><input id="amount" type="number" inputmode="decimal" min="1" step="0.01" value="500" />
+            <div id="sizes">
+              <button>10%</button><button>25%</button><button>50%</button><button>100%</button>
+            </div>
+            <div class="row"><small>Количество</small><b id="qty"></b></div>
+            <button id="open"></button>
+            <p id="message" role="status"></p>
+            <small>Виртуальный счёт. Котировки смоделированы, деньги и кошелёк не нужны.</small>
+          </section>
+        </div>
+        <section class="journal">
+          <div class="row">
+            <h2>Мои сделки</h2>
+            <button id="reset">Сбросить демо</button>
+          </div>
+          <div id="positions"></div>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>
