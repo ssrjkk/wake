@@ -21,6 +21,10 @@ const series = (m) => candles.get(m.symbol);
 const price = (m) => last(series(m)).c;
 const free = () => balance - trades.reduce((n, t) => n + (t.closed ? 0 : t.size), 0);
 const pnl = (t) => t.side * t.size * ((t.exit ?? price(t.asset)) / t.entry - 1);
+const displayedPnl = (t) => {
+  const value = pnl(t);
+  return Math.abs(value) < 0.005 ? 0 : value;
+};
 const node = (tag, str, cls = '') => {
   const el = document.createElement(tag);
   el.textContent = str;
@@ -120,7 +124,7 @@ function journal() {
         t.closed = true;
         t.exit = price(t.asset);
         balance += pnl(t);
-        text('message', 'Позиция закрыта. Результат ' + fmt(pnl(t)) + ' USD');
+        text('message', 'Позиция закрыта. Результат ' + fmt(displayedPnl(t)) + ' USD');
         journal();
       };
       row.append(btn);
@@ -131,7 +135,7 @@ function journal() {
 }
 function updateResults() {
   document.querySelectorAll('.result').forEach((el, i) => {
-    const value = pnl(trades[i]);
+    const value = displayedPnl(trades[i]);
     el.className = 'result ' + color(value);
     el.textContent = (value >= 0 ? '+' : '') + fmt(value) + ' USD';
   });
