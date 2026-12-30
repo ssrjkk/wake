@@ -35,8 +35,12 @@ const estimate = (value: number): RiskAnalysis => ({
 });
 function deferred<T>() {
   let resolve!: (value: T) => void;
-  const promise = new Promise<T>((done) => { resolve = done; });
-  return { promise, resolve };
+  let reject!: (reason?: unknown) => void;
+  const promise = new Promise<T>((done, fail) => {
+    resolve = done;
+    reject = fail;
+  });
+  return { promise, resolve, reject };
 }
 function addPosition(symbol = "TEST") {
   fireEvent.click(screen.getByRole("button", { name: /Добавить/ }));
@@ -101,5 +105,37 @@ describe("risk estimate freshness", () => {
       await pending.promise;
     });
     expect(screen.queryByText("Реальный риск портфеля")).toBeNull();
+  });
+  it("does not start a second estimate request after the tab is left", async () => {
+    const pending = deferred<Candle[]>();
+    vi.mocked(getCandles).mockReturnValueOnce(pending.promise);
+    const setToast = vi.fn();
+    const view = render(<Risk markets={[market, otherMarket]} setToast={setToast} />);
+    addPosition();
+    analyze();
+    expect(getCandles).toHaveBeenCalledTimes(1);
+    view.unmount();
+    await act(async () => {
+      pending.resolve(candles);
+      await pending.promise;
+    });
+    expect(backendJson).not.toHaveBeenCalled();
+    expect(setToast).not.toHaveBeenCalled();
+  });
+
+  it("does not publish an obsolete global error after the tab is left", async () => {
+    const pending = deferred<RiskAnalysis>();
+    vi.mocked(backendJson).mockReturnValueOnce(pending.promise);
+    const setToast = vi.fn();
+    const view = render(<Risk markets={[market, otherMarket]} setToast={setToast} />);
+    addPosition();
+    analyze();
+    await waitFor(() => expect(backendJson).toHaveBeenCalledTimes(1));
+    view.unmount();
+    await act(async () => {
+      pending.reject(new Error("late fixture failure"));
+      await pending.promise.catch(() => undefined);
+    });
+    expect(setToast).not.toHaveBeenCalled();
   });
 });

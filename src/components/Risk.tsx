@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { X, Loader2 } from "lucide-react";
 import { getCandles, isTradeable, openInterestUsd, type OrderBook } from "../lib/lighter";
 import { alignHourlyReturns } from "../lib/series";
@@ -22,6 +22,11 @@ export default function Risk({ markets, setToast }: RiskProps) {
   const [hedgeTarget, setHedgeTarget] = useState(0);
   const [riskBusy, setRiskBusy] = useState(false);
   const requestVersion = useRef(createEstimateVersion());
+  useEffect(() => {
+    const version = requestVersion.current;
+    // Leaving the tab invalidates pending estimates and stale global toasts.
+    return () => { version.next(); };
+  }, []);
 
   // Results belong to the exact basket used by the request. Editing the
   // basket invalidates displayed and pending estimates, including late errors.
