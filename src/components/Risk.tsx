@@ -1,7 +1,8 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { X, Loader2 } from "lucide-react";
 import { getCandles, isTradeable, openInterestUsd, type OrderBook } from "../lib/lighter";
 import { alignHourlyReturns } from "../lib/series";
+import { createEstimateVersion } from "../lib/estimateVersion";
 import { backendJson, errorText } from "../lib/backend";
 import { usd } from "./utils";
 import { Modal } from "./ui";
@@ -20,6 +21,16 @@ export default function Risk({ markets, setToast }: RiskProps) {
   const [hedgeResult, setHedgeResult] = useState<{ target: RiskPosition; suggestion: HedgeSuggestion | null } | null>(null);
   const [hedgeTarget, setHedgeTarget] = useState(0);
   const [riskBusy, setRiskBusy] = useState(false);
+  const requestVersion = useRef(createEstimateVersion());
+
+  // Results belong to the exact basket used by the request. Editing the
+  // basket invalidates displayed and pending estimates, including late errors.
+  function invalidateBasketResults() {
+    requestVersion.current.next();
+    setRiskResult(null);
+    setHedgeResult(null);
+    setRiskBusy(false);
+  }
 
   // Поиск по списку: сотни живых рынков и «первые 60 в порядке книги» — это не
   // выбор, а лотерея. Cap оставлен, но считается уже по совпадениям.
@@ -30,15 +41,15 @@ export default function Risk({ markets, setToast }: RiskProps) {
   })();
 
   function addRiskPosition(m: OrderBook, side: "long" | "short") {
+    invalidateBasketResults();
     setRiskPositions((p) => [...p, { marketId: m.market_id, symbol: m.symbol, notionalUsd: 1000, side }]);
     setRiskPickerOpen(false);
     setPickerQuery("");
   }
 
   function removeRiskPosition(i: number) {
+    invalidateBasketResults();
     setRiskPositions((p) => p.filter((_, idx) => idx !== i));
-    setRiskResult(null);
-    setHedgeResult(null);
   }
 
   async function analyzePortfolioRisk() {
@@ -46,7 +57,9 @@ export default function Risk({ markets, setToast }: RiskProps) {
       setToast("Добавь хотя бы одну позицию");
       return;
     }
+    const version = requestVersion.current.next();
     setRiskBusy(true);
+    setRiskResult(null);
     setHedgeResult(null);
     try {
       // Свечи независимых рынков читаются параллельно: последовательный цикл на
@@ -60,6 +73,7 @@ export default function Risk({ markets, setToast }: RiskProps) {
       // Ряды приводятся к общим ЧАСАМ (lib/series.ts), а не к одинаковой длине
       // массива: бэкенд выравнивает по индексам, и сдвиг на один пропущенный
       // час считал бы корреляцию BTC против других суток.
+      if (!requestVersion.current.isCurrent(version)) return;
       const aligned = alignHourlyReturns(series);
       if (aligned.hours.length < 2) {
         setToast(
@@ -73,7 +87,7 @@ export default function Risk({ markets, setToast }: RiskProps) {
         [...aligned.returns.entries()].map(([id, returns]) => [String(id), returns])
       );
 
-      setRiskResult(await backendJson<RiskAnalysis>("/portfolio/risk", {
+      const result = await backendJson<RiskAnalysis>("/portfolio/risk", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
@@ -84,11 +98,12 @@ export default function Risk({ markets, setToast }: RiskProps) {
           })),
           returns_by_market: returnsByMarket,
         }),
-      }));
+      });
+      if (requestVersion.current.isCurrent(version)) setRiskResult(result);
     } catch (e) {
-      setToast(`Анализ риска недоступен: ${errorText(e)}`);
+      if (requestVersion.current.isCurrent(version)) setToast(`Анализ риска недоступен: ${errorText(e)}`);
     } finally {
-      setRiskBusy(false);
+      if (requestVersion.current.isCurrent(version)) setRiskBusy(false);
     }
   }
 
@@ -98,6 +113,7 @@ export default function Risk({ markets, setToast }: RiskProps) {
     // riskPositions[0] значило бы, что при пяти позициях человек получал предложение
     // для первой из них, никак об этом не узнав.
     const target = riskPositions[Math.min(hedgeTarget, riskPositions.length - 1)];
+    const version = requestVersion.current.next();
     setRiskBusy(true);
     setHedgeResult(null);
     try {
@@ -119,6 +135,7 @@ export default function Risk({ markets, setToast }: RiskProps) {
           candles: await getCandles(m.market_id, "1h", 30),
         }))
       );
+      if (!requestVersion.current.isCurrent(version)) return;
       const aligned = alignHourlyReturns(series);
       if (aligned.hours.length < 2) {
         setToast("По кандидатам нет двух общих часов свечей — сравнивать нечего");
@@ -144,11 +161,11 @@ export default function Risk({ markets, setToast }: RiskProps) {
       });
       // Цель запоминается вместе с предложением: если человек после расчёта
       // переключит селектор, карточка не должна начинать врать, к кому она.
-      setHedgeResult({ target, suggestion: data.suggestion });
+      if (requestVersion.current.isCurrent(version)) setHedgeResult({ target, suggestion: data.suggestion });
     } catch (e) {
-      setToast(`Поиск хеджа недоступен: ${errorText(e)}`);
+      if (requestVersion.current.isCurrent(version)) setToast(`Поиск хеджа недоступен: ${errorText(e)}`);
     } finally {
-      setRiskBusy(false);
+      if (requestVersion.current.isCurrent(version)) setRiskBusy(false);
     }
   }
 
@@ -191,6 +208,7 @@ export default function Risk({ markets, setToast }: RiskProps) {
                       onChange={(e) => {
                         const raw = e.target.valueAsNumber;
                         const v = Number.isFinite(raw) ? raw : 0;
+                        invalidateBasketResults();
                         setRiskPositions((arr) => arr.map((x, idx) => (idx === i ? { ...x, notionalUsd: v } : x)));
                       }}
                       className="input-mono input-num"
