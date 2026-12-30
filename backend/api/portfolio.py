@@ -15,6 +15,7 @@ from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field, field_validator
 
 from portfolio_risk import (
+    MAX_PORTFOLIO_NOTIONAL_USD,
     Position,
     portfolio_dollar_volatility,
     naive_dollar_volatility,
@@ -31,7 +32,11 @@ class PortfolioPosition(BaseModel):
     # allow_inf_nan=False не косметика: inf в нотионале доходил до JSON ответа и
     # Starlette падала на сериализации (allow_nan=False по RFC), а NaN проходил
     # как «портфель почти без риска» — score 1.0 по мусорным входным данным.
-    signed_notional_usd: float = Field(allow_inf_nan=False, le=1e12, ge=-1e12)
+    signed_notional_usd: float = Field(
+        allow_inf_nan=False,
+        le=MAX_PORTFOLIO_NOTIONAL_USD,
+        ge=-MAX_PORTFOLIO_NOTIONAL_USD,
+    )
 
 
 # candidates на проводе — массив пар [market_id, symbol]; tuple[int, str]
