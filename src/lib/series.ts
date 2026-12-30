@@ -36,17 +36,30 @@ export type AlignedReturns = {
  *  данные, а не наблюдение: деление на него даёт Infinity, а Infinity в ряду
  *  превращает волатильность портфеля в Infinity. */
 function hourlyReturns(candles: Candle[]): Map<number, number> {
-  const sorted = [...candles].sort((a, b) => a.t - b.t);
+  // Overlapping responses may repeat an hour. A conflicting duplicate has
+  // no authoritative close, so discard both adjacent pairs rather than
+  // use the first close for one return and the last close for the next.
+  const closes = new Map<number, number | null>();
+  for (const { t, c } of candles) {
+    if (!Number.isSafeInteger(t)) continue;
+    const close = Number.isFinite(c) && c > 0 ? c : null;
+    const previous = closes.get(t);
+    if (previous === undefined) {
+      closes.set(t, close);
+    } else if (previous !== close) {
+      closes.set(t, null);
+    }
+  }
+  const sorted = [...closes.entries()].sort((a, b) => a[0] - b[0]);
   const out = new Map<number, number>();
   for (let i = 1; i < sorted.length; i++) {
-    const prev = sorted[i - 1];
-    const current = sorted[i];
+    const [prevTime, prevClose] = sorted[i - 1];
+    const [currentTime, currentClose] = sorted[i];
     // Разрыв в сетке — это не часовая доходность: сравнивать закрытие 15:00 с
     // закрытием 13:00 значит выдать два часа за один.
-    if (current.t - prev.t !== HOUR_MS) continue;
-    if (!Number.isFinite(prev.c) || prev.c <= 0 || !Number.isFinite(current.c) || current.c <= 0) continue;
-    const change = current.c / prev.c - 1;
-    if (Number.isFinite(change)) out.set(current.t, change);
+    if (currentTime - prevTime !== HOUR_MS || prevClose === null || currentClose === null) continue;
+    const change = currentClose / prevClose - 1;
+    if (Number.isFinite(change)) out.set(currentTime, change);
   }
   return out;
 }
