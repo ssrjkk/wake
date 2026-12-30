@@ -73,6 +73,20 @@ describe("выравнивание рядов доходности по часу
     expect(got.skipped).toEqual([]);
   });
 
+  it("неконечные значения и переполнение не превращаются в доходность", () => {
+    const infiniteClose = alignHourlyReturns([
+      { marketId: 1, candles: candles([Infinity, 100, 110]) },
+    ]);
+    expect(infiniteClose.hours).toEqual([T0 + HOUR * 2]);
+    expect(rough(infiniteClose.returns.get(1))).toEqual([0.1]);
+
+    const overflow = alignHourlyReturns([
+      { marketId: 2, candles: candles([Number.MIN_VALUE, Number.MAX_VALUE]) },
+    ]);
+    expect(overflow.hours).toEqual([]);
+    expect(overflow.skipped).toEqual([2]);
+  });
+
   it("рынок без свечей попадает в skipped, общее окно не ломается", () => {
     const got = alignHourlyReturns([
       { marketId: 1, candles: candles([100, 120]) },

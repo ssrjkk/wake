@@ -44,8 +44,9 @@ function hourlyReturns(candles: Candle[]): Map<number, number> {
     // Разрыв в сетке — это не часовая доходность: сравнивать закрытие 15:00 с
     // закрытием 13:00 значит выдать два часа за один.
     if (current.t - prev.t !== HOUR_MS) continue;
-    if (!(prev.c > 0) || !Number.isFinite(current.c) || current.c <= 0) continue;
-    out.set(current.t, current.c / prev.c - 1);
+    if (!Number.isFinite(prev.c) || prev.c <= 0 || !Number.isFinite(current.c) || current.c <= 0) continue;
+    const change = current.c / prev.c - 1;
+    if (Number.isFinite(change)) out.set(current.t, change);
   }
   return out;
 }
