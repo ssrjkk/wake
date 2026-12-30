@@ -80,7 +80,10 @@ describe("risk estimate freshness", () => {
     changeAmount("2000");
     analyze();
     await waitFor(() => expect(screen.getAllByText("$222")).toHaveLength(2));
-    await act(async () => { old.resolve(estimate(111)); });
+    await act(async () => {
+      old.resolve(estimate(111));
+      await old.promise;
+    });
     expect(screen.getAllByText("$222")).toHaveLength(2);
     expect(screen.queryByText("$111")).toBeNull();
   });
@@ -93,7 +96,10 @@ describe("risk estimate freshness", () => {
     analyze();
     await waitFor(() => expect(backendJson).toHaveBeenCalledTimes(1));
     fireEvent.click(screen.getByRole("button", { name: "Удалить позицию" }));
-    await act(async () => { pending.resolve(estimate(100)); });
+    await act(async () => {
+      pending.resolve(estimate(100));
+      await pending.promise;
+    });
     expect(screen.queryByText("Реальный риск портфеля")).toBeNull();
   });
 });
