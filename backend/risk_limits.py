@@ -20,7 +20,11 @@ from math import isfinite
 def _finite(value: float) -> bool:
     """Конечное число, а не «то, что прошло бы сравнение»."""
     try:
-        return isfinite(float(value))
+        return (
+            isinstance(value, (int, float))
+            and not isinstance(value, bool)
+            and isfinite(float(value))
+        )
     except (TypeError, ValueError, OverflowError):
         # int шире float64 (10**400) — это тоже «не число» для лимита, а не
         # повод уронить проверку ордера исключением.
@@ -72,6 +76,21 @@ def check_order(
             True, "reduce_only — лимиты не применяются", capped_size_usd=requested_usd
         )
 
+    current_position = state.open_position_usd.get(market_id, 0.0)
+    # Старое или повреждённое значение из БД не должно отключать лимиты.
+    # NaN проваливается сквозь сравнения, а отрицательный учёт расширяет бюджет.
+    if any(
+        not _finite(value) or value < 0
+        for value in (
+            limits.max_order_usd,
+            limits.max_daily_volume_usd,
+            limits.max_position_usd,
+            state.volume_today_usd,
+            current_position,
+        )
+    ):
+        return RiskCheckResult(False, "некорректное состояние лимитов риска")
+
     if requested_usd > limits.max_order_usd:
         return RiskCheckResult(
             False,
@@ -84,7 +103,6 @@ def check_order(
             False, f"дневной лимит объёма ${limits.max_daily_volume_usd:.0f} исчерпан"
         )
 
-    current_position = state.open_position_usd.get(market_id, 0.0)
     remaining_position_room = limits.max_position_usd - current_position
     if remaining_position_room <= 0:
         return RiskCheckResult(
@@ -113,7 +131,7 @@ def record_executed(
     разок попав в volume_today_usd или в открытую позицию, NaN отравил бы их
     навсегда — все последующие проверки лимита сравнивают с ним и молча
     возвращают False, то есть человек больше не может ни открыть, ни закрыть."""
-    if not _finite(executed_usd):
+    if not _finite(executed_usd) or executed_usd <= 0:
         return
     state.volume_today_usd += executed_usd
     current = state.open_position_usd.get(market_id, 0.0)

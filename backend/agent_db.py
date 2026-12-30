@@ -151,21 +151,25 @@ async def risk_state_today(user_id: str) -> UserRiskState:
     которых нет.
     """
     now = datetime.now(UTC)
+    day_start = _day_start(now)
     async with async_session_factory() as session:
         rows = (
             await session.scalars(
                 select(AgentTrade).where(
                     AgentTrade.user_id == user_id,
-                    (AgentTrade.opened_at >= _day_start(now))
-                    | (AgentTrade.closed_at >= _day_start(now)),
+                    (AgentTrade.opened_at >= day_start)
+                    | (AgentTrade.closed_at >= day_start)
+                    # Дневной объём сбрасывается в UTC, но открытая реальная
+                    # позиция не исчезает с наступлением нового дня.
+                    | (AgentTrade.closed_at.is_(None) & (AgentTrade.status == "sent")),
                 )
             )
         ).all()
     state = UserRiskState(user_id=user_id)
     for r in rows:
-        if r.opened_at >= _day_start(now):
+        if r.opened_at >= day_start:
             state.volume_today_usd += r.size * r.entry_price
-        if r.closed_at is not None and r.closed_at >= _day_start(now):
+        if r.closed_at is not None and r.closed_at >= day_start:
             state.volume_today_usd += r.size * r.exit_price
         if r.closed_at is None and r.status == "sent":
             state.open_position_usd[r.market_id] = (
