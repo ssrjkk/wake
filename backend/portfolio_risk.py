@@ -21,6 +21,8 @@ from math import isfinite
 # запас в четыре порядка над худшим случаем округления и на шесть порядков ниже
 # любой величины, которую человек назвал бы «портфель стал менее рискованным».
 _VARIANCE_NOISE_REL = 1e-9
+# The analysis API and its suggested results share one supported notional range.
+MAX_PORTFOLIO_NOTIONAL_USD = 1e12
 
 
 def price_returns(prices: list) -> list:
@@ -276,6 +278,14 @@ def suggest_hedge(
         corr = _correlation_between(target.market_id, candidate_id, returns_by_market)
         hedge_ratio = corr * target_vol / candidate_vol
         hedge_notional = -hedge_ratio * target.signed_notional_usd
+        # A mathematically finite result can still be outside the supported
+        # reporting domain (a nearly flat candidate makes the ratio enormous).
+        # Don't return an unusable number or let one bad candidate stop the rest.
+        if (
+            not isfinite(hedge_notional)
+            or abs(hedge_notional) > MAX_PORTFOLIO_NOTIONAL_USD
+        ):
+            continue
 
         hedge_position = Position(candidate_id, candidate_symbol, hedge_notional)
         resulting_vol = portfolio_dollar_volatility(

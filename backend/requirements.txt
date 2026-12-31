@@ -21,7 +21,7 @@ uvicorn
 websockets
 
 # Database — PostgreSQL (async)
-sqlalchemy[asyncio]>=2.1.9
+sqlalchemy[asyncio]>=2.1.10
 asyncpg
 alembic
 

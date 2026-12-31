@@ -139,5 +139,37 @@ class TestNonFiniteCannotPass(unittest.TestCase):
         self.assertEqual(state.volume_today_usd, 0.0)
 
 
+class TestInvalidRiskState(unittest.TestCase):
+    def test_corrupt_persisted_state_cannot_bypass_position_budget(self):
+        for value in (float("nan"), float("inf"), -100, "100", True):
+            with self.subTest(value=value):
+                state = UserRiskState("u1", volume_today_usd=value)
+                self.assertFalse(check_order(RiskLimits(), state, 0, 100).allowed)
+                state = UserRiskState("u1", open_position_usd={0: value})
+                self.assertFalse(check_order(RiskLimits(), state, 0, 100).allowed)
+                # Recovery by closing a genuine position remains permitted.
+                self.assertTrue(
+                    check_order(
+                        RiskLimits(), state, 0, 100, is_reduce_only=True
+                    ).allowed
+                )
+
+    def test_invalid_risk_config_cannot_bypass_order_budget(self):
+        for value in (float("nan"), float("inf"), -100, "100", True):
+            with self.subTest(value=value):
+                limits = RiskLimits(max_order_usd=value)
+                self.assertFalse(
+                    check_order(limits, UserRiskState("u"), 0, 100).allowed
+                )
+
+    def test_negative_or_non_numeric_execution_does_not_restore_budget(self):
+        state = UserRiskState("u1", volume_today_usd=100, open_position_usd={0: 50})
+        for value in (-10, "10", True):
+            record_executed(state, 0, value)
+            self.assertEqual(state.volume_today_usd, 100)
+            self.assertEqual(state.open_position_usd[0], 50)
+            self.assertFalse(check_order(RiskLimits(), state, 0, value).allowed)
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

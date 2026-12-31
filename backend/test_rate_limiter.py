@@ -8,6 +8,8 @@ Run: python -m unittest test_rate_limiter -v
 import asyncio
 import logging
 import unittest
+from types import SimpleNamespace
+from unittest.mock import patch
 
 import fakeredis
 import fakeredis.aioredis
@@ -129,17 +131,19 @@ class TestRedisRateLimiter(unittest.TestCase):
         rl = make_limiter(capacity=10, refill_rate=10)
 
         async def run():
-            # Drain the bucket
-            for _ in range(10):
-                await rl.allow("test")
-            # Try to consume more
-            extra = 0
-            for _ in range(20):
-                if await rl.allow("test"):
-                    extra += 1
-            self.assertLessEqual(
-                extra, 2, "burst не должен превысить разумный диапазон"
-            )
+            # Fix only the limiter's clock, not fakeredis's expiry machinery.
+            # The old test depended on CPU load: 300ms legitimately replenished
+            # three tokens during its own loop, then it failed as if burst broke.
+            now = 1000.875
+            with patch("rate_limiter.time", SimpleNamespace(time=lambda: now)):
+                for _ in range(10):
+                    self.assertTrue(await rl.allow("test"))
+                self.assertFalse(await rl.allow("test"))
+                # Cross a wall-clock second boundary with exactly 2.5 new tokens,
+                # not an instantaneous fresh bucket like a fixed window.
+                now = 1001.125
+                extra = sum([await rl.allow("test") for _ in range(20)])
+                self.assertEqual(extra, 2)
 
         asyncio.run(run())
 

@@ -131,6 +131,25 @@ class TestHedgeSuggestion(unittest.TestCase):
         )
         self.assertAlmostEqual(suggestion.resulting_portfolio_vol_usd, 0.0, places=4)
 
+    def test_out_of_range_synthetic_hedge_is_not_reported_as_usable(self):
+        # A tiny but finite series can imply a notional outside the same
+        # supported range that the analysis endpoint accepts as input.
+        target_returns = [0.02, -0.01, 0.03, -0.02, 0.015]
+        target = Position(1, "fixture-a", 1000.0)
+        for scale in (1e-12, 1e-15, 1e-150):
+            with self.subTest(scale=scale):
+                series = {
+                    1: target_returns,
+                    2: [value * scale for value in target_returns],
+                    3: target_returns,
+                }
+                self.assertIsNone(suggest_hedge(target, [(2, "fixture-b")], series))
+                candidate = suggest_hedge(
+                    target, [(2, "fixture-b"), (3, "fixture-c")], series
+                )
+                self.assertIsNotNone(candidate)
+                self.assertEqual(candidate.market_id, 3)
+
     def test_uncorrelated_candidate_is_not_offered_as_a_hedge(self):
         """Кандидат, который риска не убавил, наружу не отдаётся.
 

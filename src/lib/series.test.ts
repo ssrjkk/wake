@@ -73,6 +73,20 @@ describe("выравнивание рядов доходности по часу
     expect(got.skipped).toEqual([]);
   });
 
+  it("неконечные значения и переполнение не превращаются в доходность", () => {
+    const infiniteClose = alignHourlyReturns([
+      { marketId: 1, candles: candles([Infinity, 100, 110]) },
+    ]);
+    expect(infiniteClose.hours).toEqual([T0 + HOUR * 2]);
+    expect(rough(infiniteClose.returns.get(1))).toEqual([0.1]);
+
+    const overflow = alignHourlyReturns([
+      { marketId: 2, candles: candles([Number.MIN_VALUE, Number.MAX_VALUE]) },
+    ]);
+    expect(overflow.hours).toEqual([]);
+    expect(overflow.skipped).toEqual([2]);
+  });
+
   it("рынок без свечей попадает в skipped, общее окно не ломается", () => {
     const got = alignHourlyReturns([
       { marketId: 1, candles: candles([100, 120]) },
@@ -92,6 +106,28 @@ describe("выравнивание рядов доходности по часу
     ]);
     expect(got.hours).toEqual([]);
     expect([...got.returns.keys()]).toEqual([1, 2]);
+  });
+
+  it("conflicting duplicate closes invalidate both adjacent returns, regardless of order", () => {
+    const series = candles([100, 110, 220, 242]);
+    const conflict = { ...series[1], c: 200 };
+    const results = [
+      [series[0], series[1], conflict, series[2], series[3]],
+      [series[0], conflict, series[1], series[2], series[3]],
+    ].map((observations) => alignHourlyReturns([{ marketId: 1, candles: observations }]));
+    for (const got of results) {
+      expect(got.hours).toEqual([T0 + 3 * HOUR]);
+      expect(rough(got.returns.get(1))).toEqual([0.1]);
+    }
+  });
+
+  it("identical close duplicates and malformed timestamps do not disturb the hour grid", () => {
+    const series = candles([100, 110, 121]);
+    const got = alignHourlyReturns([{ marketId: 1, candles: [
+      series[0], { ...series[0], t: NaN }, series[1], { ...series[1] }, series[2],
+    ] }]);
+    expect(got.hours).toEqual([T0 + HOUR, T0 + 2 * HOUR]);
+    expect(rough(got.returns.get(1))).toEqual([0.1, 0.1]);
   });
 
   it("порядок свечей внутри ответа не важен", () => {
